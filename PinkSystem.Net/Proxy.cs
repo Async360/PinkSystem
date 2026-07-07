@@ -204,16 +204,15 @@ namespace PinkSystem.Net
             var dataBuilder = new StringBuilder();
 
             dataBuilder.Append($"CONNECT {host}:{port} HTTP/1.1").AppendHttpLine();
-
-            dataBuilder.Append($"User-Agent: {userAgent}").AppendHttpLine();
-            dataBuilder.Append($"Host: {host}:443").AppendHttpLine();
-            dataBuilder.Append($"Connection: keep-alive").AppendHttpLine();
+            dataBuilder.Append($"Host: {host}:{port}").AppendHttpLine();
 
             if (HasCredentials)
             {
                 dataBuilder.Append($"Proxy-Authorization: Basic {Convert.ToBase64String(Encoding.UTF8.GetBytes($"{Username}:{Password}"))}").AppendHttpLine();
             }
 
+            dataBuilder.Append($"User-Agent: {userAgent}").AppendHttpLine();
+            dataBuilder.Append("Proxy-Connection: Keep-Alive").AppendHttpLine();
             dataBuilder.AppendHttpLine();
 
             var data = dataBuilder.ToString();
