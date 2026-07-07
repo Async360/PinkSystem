@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -40,7 +41,7 @@ namespace PinkSystem.Net.Http.Handlers
                     {
                         return await Handler.SendAsync(request, cancellationToken).ConfigureAwait(false);
                     }
-                    catch (Exception ex) when (ex is ProxyConnectionRefusedException or HttpConnectionRefusedException)
+                    catch (Exception ex) when (IsRetryableTransportFailure(ex))
                     {
                         exLast = ex;
 
@@ -52,6 +53,50 @@ namespace PinkSystem.Net.Http.Handlers
                 }
 
                 throw new Exception("The number of attempts has been exhausted", exLast!);
+            }
+
+            private static bool IsRetryableTransportFailure(Exception ex)
+            {
+                foreach (var e in Enumerate(ex))
+                    if (e is ProxyConnectionRefusedException or HttpConnectionRefusedException ||
+                        IsRetryableTransportMessage(e.Message))
+                        return true;
+
+                return false;
+            }
+
+            private static bool IsRetryableTransportMessage(string? message)
+            {
+                if (string.IsNullOrWhiteSpace(message))
+                    return false;
+
+                return message.Contains("decode_error", StringComparison.OrdinalIgnoreCase) ||
+                       message.Contains("Connection closed", StringComparison.OrdinalIgnoreCase) ||
+                       message.Contains("SSL connection could not be established", StringComparison.OrdinalIgnoreCase) ||
+                       message.Contains("unexpected EOF", StringComparison.OrdinalIgnoreCase) ||
+                       message.Contains("transport stream", StringComparison.OrdinalIgnoreCase);
+            }
+
+            private static IEnumerable<Exception> Enumerate(Exception ex)
+            {
+                var stack = new Stack<Exception>();
+                stack.Push(ex);
+
+                while (stack.Count > 0)
+                {
+                    var e = stack.Pop();
+                    yield return e;
+
+                    if (e is AggregateException aggregate)
+                    {
+                        foreach (var inner in aggregate.InnerExceptions)
+                            stack.Push(inner);
+                    }
+                    else if (e.InnerException != null)
+                    {
+                        stack.Push(e.InnerException);
+                    }
+                }
             }
         }
 

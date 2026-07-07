@@ -23,7 +23,7 @@ namespace PinkSystem
 
         public static string MakeIndent(this string self, int indentSize)
         {
-            var lines = self.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+            var lines = self.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
 
             var indent = new string(' ', indentSize);
 
